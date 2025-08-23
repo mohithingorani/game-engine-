@@ -20,13 +20,14 @@ window.addEventListener("keyup", (e) => {
 });
 
 let rightHp = 100;
+let leftHp = 100;
 
 let showPopup = false;
 class Bullet {
   constructor(x, y) {
     this.x = x;
     this.y = y;
-    this.speed = 20;
+    this.speed = 40;
     this.width = 40;
     this.height = 10;
   }
@@ -36,7 +37,7 @@ class Bullet {
     ctx.fillStyle = "red";
     ctx.fill();
   }
-  update() {
+  updateForLeft() {
     !showPopup&&(this.x += this.speed);
     if (
       Math.abs(this.x - posRight.x) <= 50 &&
@@ -44,13 +45,30 @@ class Bullet {
     ) {
       
       rightHp-=1;
-      gameCircles.popBullet();
+      gameCircles.popBulletForLeft();
       return;
     }
     if(rightHp<=0){
       showPopup = true;
       rightHp = 0;
       console.log("Right person lost");
+    }
+  }
+  updateForRight() {
+    !showPopup&&(this.x -= this.speed);
+    if (
+      Math.abs(this.x - posLeft.x) <= 50 &&
+      Math.abs(this.y - posLeft.y) <= 50
+    ) {
+      
+      leftHp-=1;
+      gameCircles.popBulletForRight();
+      return;
+    }
+    if(leftHp<=0){
+      showPopup = true;
+      leftHp = 0;
+      console.log("Left person lost");
     }
   }
 }
@@ -70,14 +88,28 @@ function drawPopup() {
   ctx.fillText("Player 1 won",canvas.width/2,800);
 }
 
-function drawHp(health){
+function drawHp(healthForLeft, healthForRight){
   ctx.fillStyle = "white"
   ctx.fillRect(canvas.width-600,100,400,200);
   ctx.font = "60px Arial";
   ctx.fillStyle = "black";
   ctx.fillText("Hp",canvas.width-500,150);
 
-  ctx.fillText(`${health}%`,canvas.width-500,220);
+  ctx.fillText(`${healthForRight}%`,canvas.width-500,220);
+
+  ctx.fillStyle = "white"
+  ctx.fillRect(600,100,400,200);
+  ctx.font = "60px Arial";
+  ctx.fillStyle = "black";
+  ctx.fillText("Hp",600,150);
+
+  ctx.fillText(`${healthForLeft}%`,600,260);
+
+
+
+
+
+
 }
 
 class GameCircles {
@@ -91,7 +123,8 @@ class GameCircles {
     this.leftX = 400;
     this.rightX = this.canvas.width - this.leftX;
     this.dy = 25;
-    this.bulletList = [];
+    this.bulletListForLeft = [];
+    this.bulletListForRight = [];
   }
   draw(ctx) {
     //circle1
@@ -105,7 +138,8 @@ class GameCircles {
     ctx.arc(this.rightX, this.rightY, this.radius, 0, 2 * Math.PI);
     ctx.fillStyle = this.color;
     ctx.fill();
-    this.bulletList.forEach((bullet) => bullet.draw(ctx));
+    this.bulletListForLeft.forEach((bullet) => bullet.draw(ctx));
+    this.bulletListForRight.forEach((bullet) => bullet.draw(ctx));
   }
 
   moveLeftUp() {
@@ -120,12 +154,19 @@ class GameCircles {
   moveRightDown() {
     if (this.rightY < this.canvas.height - this.radius) this.rightY += this.dy;
   }
-  shoot() {
-    const bullet = new Bullet(this.leftX + this.radius + 20, this.leftY);
-    this.bulletList.push(bullet);
+  leftShoot() {
+    const bullet = new Bullet(this.leftX + this.radius , this.leftY);
+    this.bulletListForLeft.push(bullet);
   }
-  popBullet(){
-    this.bulletList.shift();
+  rightShoot() {
+    const bullet = new Bullet(this.rightX - this.radius - 20, this.rightY);
+    this.bulletListForRight.push(bullet);
+  }
+  popBulletForLeft(){
+    this.bulletListForLeft.shift();
+  }
+  popBulletForRight(){
+    this.bulletListForRight.shift();
   }
   updateBullets() {
     posLeft.x = this.leftX;
@@ -134,12 +175,21 @@ class GameCircles {
     posRight.x = this.rightX;
     posRight.y = this.rightY;
     // move bullets forward
-    this.bulletList.forEach((bullet) => bullet.update());
+    this.bulletListForLeft.forEach((bullet) => bullet.updateForLeft());
+    this.bulletListForRight.forEach((bullet) => bullet.updateForRight());
     // remove bullets off-screen
-    this.bulletList = this.bulletList.filter((b) => {
+    this.bulletListForLeft = this.bulletListForLeft.filter((b) => {
       const offScreen = b.x > this.canvas.width;
       const hittingBoundary =
         b.x >= canvas.width / 2 - 50 &&
+        (!(b.y >= canvas.height/7 && b.y <= canvas.height *2/7) && !(b.y >= canvas.height*3/7 && b.y <= canvas.height *4/7) && !(b.y >= canvas.height*5/7 && b.y <= canvas.height *6/7));
+
+      return !offScreen && !hittingBoundary;
+    });
+    this.bulletListForRight = this.bulletListForRight.filter((b) => {
+      const offScreen = b.x <0;
+      const hittingBoundary =
+        b.x <= canvas.width / 2 + 50 &&
         (!(b.y >= canvas.height/7 && b.y <= canvas.height *2/7) && !(b.y >= canvas.height*3/7 && b.y <= canvas.height *4/7) && !(b.y >= canvas.height*5/7 && b.y <= canvas.height *6/7));
 
       return !offScreen && !hittingBoundary;
@@ -158,7 +208,8 @@ const posRight = {
 };
 
 const gameCircles = new GameCircles(canvas);
-let lastShotTime = 0; // Tracks the last time a bullet was fired
+let lastShotTimeForLeft = 0; // Tracks the last time a bullet was fired
+let lastShotTimeForRight = 0; // Tracks the last time a bullet was fired
 const shotCooldown = 200; // Cooldown in milliseconds
 function animate() {
   // updateCanvas();
@@ -207,15 +258,20 @@ function animate() {
   if (keys["ArrowUp"] && !showPopup) gameCircles.moveRightUp();
   if (keys["ArrowDown"] && !showPopup) gameCircles.moveRightDown();
   const currentTime = Date.now();
-  if (keys["d"] && currentTime - lastShotTime > shotCooldown) {
-    gameCircles.shoot();
-    lastShotTime = currentTime;
+  if (keys["d"] && currentTime - lastShotTimeForLeft > shotCooldown) {
+    gameCircles.leftShoot();
+    lastShotTimeForLeft = currentTime;
+  }
+
+  if (keys["ArrowLeft"] && currentTime - lastShotTimeForRight > shotCooldown) {
+    gameCircles.rightShoot();
+    lastShotTimeForRight = currentTime;
   }
 
   gameCircles.updateBullets();
   gameCircles.draw(ctx);
   drawPopup();
-  drawHp(rightHp);
+  drawHp(leftHp,rightHp);
 }
 
 animate();
