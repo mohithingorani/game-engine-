@@ -19,6 +19,8 @@ window.addEventListener("keyup", (e) => {
   keys[e.key] = false;
 });
 
+let rightHp = 100;
+
 let showPopup = false;
 class Bullet {
   constructor(x, y) {
@@ -40,8 +42,15 @@ class Bullet {
       Math.abs(this.x - posRight.x) <= 50 &&
       Math.abs(this.y - posRight.y) <= 50
     ) {
-      console.log("Player 1 Lost");
+      
+      rightHp-=1;
+      gameCircles.popBullet();
+      return;
+    }
+    if(rightHp<=0){
       showPopup = true;
+      rightHp = 0;
+      console.log("Right person lost");
     }
   }
 }
@@ -59,8 +68,16 @@ function drawPopup() {
   ctx.fillStyle = "black";
   ctx.strokeRect(canvas.width / 3, 400, canvas.width / 3, 800);
   ctx.fillText("Player 1 won",canvas.width/2,800);
+}
 
+function drawHp(health){
+  ctx.fillStyle = "white"
+  ctx.fillRect(canvas.width-600,100,400,200);
+  ctx.font = "60px Arial";
+  ctx.fillStyle = "black";
+  ctx.fillText("Hp",canvas.width-500,150);
 
+  ctx.fillText(`${health}%`,canvas.width-500,220);
 }
 
 class GameCircles {
@@ -107,6 +124,9 @@ class GameCircles {
     const bullet = new Bullet(this.leftX + this.radius + 20, this.leftY);
     this.bulletList.push(bullet);
   }
+  popBullet(){
+    this.bulletList.shift();
+  }
   updateBullets() {
     posLeft.x = this.leftX;
     posLeft.y = this.leftY;
@@ -120,7 +140,7 @@ class GameCircles {
       const offScreen = b.x > this.canvas.width;
       const hittingBoundary =
         b.x >= canvas.width / 2 - 50 &&
-        !(b.y >= canvas.height / 2 - 100 && b.y <= canvas.height / 2 + 100);
+        (!(b.y >= canvas.height/7 && b.y <= canvas.height *2/7) && !(b.y >= canvas.height*3/7 && b.y <= canvas.height *4/7) && !(b.y >= canvas.height*5/7 && b.y <= canvas.height *6/7));
 
       return !offScreen && !hittingBoundary;
     });
@@ -153,25 +173,39 @@ function animate() {
   grid.draw(ctx);
 
   //Middle Boundary
-  ctx.beginPath();
-  ctx.moveTo(canvas.width / 2, 0);
-  ctx.lineTo(canvas.width / 2, canvas.height / 2 - 100);
-  ctx.stroke;
-
-  ctx.moveTo(canvas.width / 2, canvas.height / 2 + 100);
-  ctx.lineTo(canvas.width / 2, canvas.height);
   ctx.strokeStyle = "blue";
   ctx.lineWidth = 5;
-  ctx.stroke();
-
+  
   ctx.beginPath();
+  ctx.moveTo(canvas.width / 2, 0);
+  ctx.lineTo(canvas.width / 2, canvas.height / 7);
+  ctx.stroke;
+
+  ctx.moveTo(canvas.width / 2, canvas.height*2/7);
+  ctx.lineTo(canvas.width / 2, canvas.height *3/ 7);
+  ctx.stroke;
+
+
+  
+  ctx.moveTo(canvas.width / 2, canvas.height*4/7);
+  ctx.lineTo(canvas.width / 2, canvas.height *5/7);
+  ctx.stroke;
+
+  ctx.moveTo(canvas.width / 2, canvas.height*6/7);
+  ctx.lineTo(canvas.width / 2, canvas.height );
+  ctx.stroke;
+
+
+  ctx.stroke();
+  ctx.beginPath();
+
 
   // console.log(posLeft)
   // console.log(posRight);
-  if (keys["w"]) gameCircles.moveLeftUp();
-  if (keys["s"]) gameCircles.moveLeftDown();
-  if (keys["ArrowUp"]) gameCircles.moveRightUp();
-  if (keys["ArrowDown"]) gameCircles.moveRightDown();
+  if (keys["w"] && !showPopup) gameCircles.moveLeftUp();
+  if (keys["s"] && !showPopup) gameCircles.moveLeftDown();
+  if (keys["ArrowUp"] && !showPopup) gameCircles.moveRightUp();
+  if (keys["ArrowDown"] && !showPopup) gameCircles.moveRightDown();
   const currentTime = Date.now();
   if (keys["d"] && currentTime - lastShotTime > shotCooldown) {
     gameCircles.shoot();
@@ -181,6 +215,7 @@ function animate() {
   gameCircles.updateBullets();
   gameCircles.draw(ctx);
   drawPopup();
+  drawHp(rightHp);
 }
 
 animate();
